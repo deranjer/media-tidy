@@ -1,0 +1,8 @@
+/mediatidy
+/mediatidy.exe
+*.mt-tmp.*
+/plugin
+/build/
+/dev/
+/store/
+/assets/*.png

@@ -1,0 +1,14 @@
+{
+  "audio": {
+    "keep": ["en", "ja"],
+    "order": ["en", "ja"],
+    "keep_unknown": true,
+    "drop_commentary": true,
+    "default": "first"
+  },
+  "subtitles": {
+    "keep": ["en"],
+    "drop_hearing_impaired": false,
+    "default": "forced"
+  }
+}
