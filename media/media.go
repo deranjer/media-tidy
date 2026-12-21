@@ -47,6 +47,7 @@ type Track struct {
 	Name            string    `json:"name,omitempty"`
 	Default         bool      `json:"default"`
 	Forced          bool      `json:"forced"`
+	ForcedReadOnly  bool      `json:"forced_read_only,omitempty"` // the container has no editable whole-track forced flag
 	Enabled         bool      `json:"enabled"`
 	HearingImpaired bool      `json:"hearing_impaired,omitempty"`
 	VisualImpaired  bool      `json:"visual_impaired,omitempty"`

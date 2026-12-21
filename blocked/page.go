@@ -142,10 +142,8 @@ func size(n int64) string { return fmt.Sprintf("%.1f GB", float64(n)/(1<<30)) }
 func unread(name string) string {
 	ext := strings.ToUpper(strings.TrimPrefix(filepath.Ext(name), "."))
 	switch ext {
-	case "MKV", "MK3D", "WEBM", "":
+	case "MKV", "MK3D", "WEBM", "MP4", "M4V", "MOV", "":
 		return "audio could not be read"
-	case "M4V":
-		ext = "MP4"
 	}
 	return ext + ", tracks not read"
 }

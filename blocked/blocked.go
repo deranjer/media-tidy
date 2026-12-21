@@ -567,7 +567,7 @@ func (m *Manager) source(e entry) (string, string) {
 		return "", "The download holds more than one video that could be this. Match the files by hand in Review."
 	}
 	if _, err := apply.BackendFor(vs[0]); err != nil {
-		return "", "This is not an MKV file, and Media Tidy can only change MKV files for now."
+		return "", "This file format is unsupported. Media Tidy can change Matroska, MP4, M4V and MOV files."
 	}
 	return vs[0], ""
 }

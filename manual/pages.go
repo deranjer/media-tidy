@@ -197,7 +197,7 @@ func (m *Manager) view(ctx context.Context, f library.File) fileView {
 		v.Why = "Protected, or in a look-only Library folder."
 	default:
 		if _, err := apply.BackendFor(f.Path); err != nil {
-			v.Why = "Only MKV files can be changed for now."
+			v.Why = "Only Matroska, MP4, M4V and MOV files can be changed."
 			break
 		}
 		if ctx.Err() != nil {

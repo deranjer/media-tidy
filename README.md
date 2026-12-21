@@ -3,7 +3,7 @@
 # Media Tidy
 
 A [HolyArrs](https://github.com/HolyArrs/HolyArrs) plugin that removes,
-reorders and renames the audio and subtitle tracks in MKV files, without
+reorders and renames the audio and subtitle tracks in MKV, MP4, M4V and MOV files, without
 re-encoding. Picture and sound stay exactly as they were, and a file takes
 about as long as copying it.
 
@@ -31,13 +31,13 @@ It is one small Go program with no other dependencies. It needs HolyArrs
 
 ## Cleaning new downloads
 
-Each finished download is checked before HolyArrs imports it. If its MKV files
+Each finished download is checked before HolyArrs imports it. If its supported media files
 have tracks to drop, reorder or rename under your settings, Media Tidy writes a
 cleaned copy to Cleaning space, reads it back to check it, and HolyArrs imports
 that copy. Meanwhile Downloads shows the download as Processing.
 
 The download itself is never changed, so it keeps seeding. A download that
-needs nothing, has no MKV files, or can't be cleaned is imported as it is.
+needs nothing, has no supported media files, or can't be cleaned is imported as it is.
 
 ## The Tracks page
 
@@ -99,7 +99,14 @@ channels. A name with a word it doesn't know is left alone.
 
 ## Limits
 
-- MKV files only. Other files are left as they are.
+- Supported containers are Matroska (MKV, MK3D, MKA, MKS, WebM) and regular,
+  self-contained MP4, M4V and MOV. Other files are left as they are.
+- Fragmented MP4, encrypted tracks, external media references and unsupported
+  container layouts are refused. MP4 and MOV preserve chapters, including
+  QuickTime chapter tracks. Chapter name tidying is available in Matroska.
+- MP4/MOV use track-enabled flags for default tracks. Whole-track forced
+  subtitle editing is available for MP4 timed text (tx3g). The forced control
+  is disabled for subtitle types without that flag.
 - It never re-encodes, so it can't change a codec or the number of channels.
 - Changing a file needs free disk space for a second copy of it.
 - One file is rewritten at a time.
@@ -139,7 +146,7 @@ time.
 
 Use `GOARCH=arm64`, or `GOARCH=arm GOARM=7`, for the other processors HolyArrs
 runs on. There is no `go.sum`, as nothing outside Go's standard library is
-used. The Matroska tests make sample files with ffmpeg and are skipped without it.
+used. The media tests make sample files with ffmpeg and are skipped without it.
 
 To try your own build in HolyArrs' developer mode, run
 
@@ -167,6 +174,7 @@ track, `*` marks a default and `!` a forced one. Video is always kept.
 | Folder | What is in it |
 |---|---|
 | `ebml/`, `mkv/` | Reading and writing Matroska |
+| `mp4/` | Reading and writing MP4, M4V and QuickTime |
 | `media/`, `rules/` | Tracks, names, and turning settings into a plan |
 | `apply/` | Replacing a file safely, with a backup |
 | `holyarrs/`, `library/` | Talking to HolyArrs |

@@ -40,7 +40,7 @@ const templates = page.Head + page.Live + `
 <td class="info">{{.T.Language}}</td><td class="info">{{codec .T.Codec}}{{if .T.Channels}} {{channels .T.Channels}}{{end}} <span class="muted">{{flags .T.Track}}</span></td>
 <td class="nm">{{template "name" .T.Box}}</td>
 <td><label><input type="radio" class="def" name="{{.Group}}"{{if .T.Default}} checked{{end}}> default</label></td>
-{{if .Sub}}<td><label><input type="checkbox" class="forced"{{if .T.Forced}} checked{{end}}> forced</label></td>{{end}}
+{{if .Sub}}<td><label><input type="checkbox" class="forced"{{if .T.Forced}} checked{{end}}{{if .T.ForcedReadOnly}} disabled title="This subtitle format has no editable whole-track forced flag"{{end}}> forced</label></td>{{end}}
 </tr>{{end}}
 
 {{define "title"}}{{template "head"}}
