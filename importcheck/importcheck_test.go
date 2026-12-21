@@ -5,21 +5,26 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/deranjer/media-tidy/mkv"
+	"github.com/deranjer/media-tidy/apply"
 	"github.com/deranjer/media-tidy/rules"
 )
 
 func setup(t *testing.T) (*Checker, Job, string) {
+	return setupFormat(t, ".mkv")
+}
+
+func setupFormat(t *testing.T, ext string) (*Checker, Job, string) {
 	t.Helper()
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not installed")
 	}
 	root := t.TempDir()
 	dl, work, data := filepath.Join(root, "dl"), filepath.Join(root, "work"), filepath.Join(root, "data")
-	rel := "Arrival.2016.1080p/Arrival.2016.1080p.mkv"
+	rel := "Arrival.2016.1080p/Arrival.2016.1080p" + ext
 	for _, d := range []string{filepath.Join(dl, "Arrival.2016.1080p"), work, data} {
 		os.MkdirAll(d, 0o755)
 	}
@@ -45,7 +50,13 @@ func setup(t *testing.T) (*Checker, Job, string) {
 }
 
 func TestCleanAndReplace(t *testing.T) {
-	c, job, work := setup(t)
+	for _, ext := range []string{".mkv", ".mp4", ".mov"} {
+		t.Run(ext, func(t *testing.T) { cleanAndReplace(t, ext) })
+	}
+}
+
+func cleanAndReplace(t *testing.T, ext string) {
+	c, job, work := setupFormat(t, ext)
 	if a := c.Handle(job); a.Answer != "wait" {
 		t.Fatalf("first answer %+v, want wait", a)
 	}
@@ -62,12 +73,20 @@ func TestCleanAndReplace(t *testing.T) {
 	if a.Answer != "replace" || a.Folder != "work" || a.Path != "42" {
 		t.Fatalf("got %+v, want replace work/42", a)
 	}
-	f, err := mkv.Probe(filepath.Join(work, "42", "Arrival.2016.1080p.mkv"))
+	path := filepath.Join(work, "42", "Arrival.2016.1080p"+ext)
+	backend, err := apply.BackendFor(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := backend.Probe(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(f.Tracks) != 2 || f.Tracks[1].Language != "en" {
 		t.Fatalf("copy has wrong tracks: %+v", f.Tracks)
+	}
+	if !strings.HasSuffix(f.Path, ext) {
+		t.Fatal("container extension changed")
 	}
 	if _, err := os.Stat(filepath.Join(work, "42", "Arrival.2016.1080p.en.srt")); err != nil {
 		t.Fatal("side file not copied")

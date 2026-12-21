@@ -13,6 +13,7 @@ import (
 
 	"github.com/deranjer/media-tidy/media"
 	"github.com/deranjer/media-tidy/mkv"
+	"github.com/deranjer/media-tidy/mp4"
 )
 
 // DefaultBackupDir is the folder, next to the file, that originals move to.
@@ -23,8 +24,10 @@ func BackendFor(path string) (media.Backend, error) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".mkv", ".mka", ".mks", ".mk3d", ".webm":
 		return mkv.Backend{}, nil
+	case ".mp4", ".m4v", ".mov":
+		return mp4.Backend{}, nil
 	}
-	return nil, fmt.Errorf("%s: %w (only Matroska files for now)", filepath.Base(path), media.ErrUnsupported)
+	return nil, fmt.Errorf("%s: %w (Matroska, MP4, M4V and MOV are supported)", filepath.Base(path), media.ErrUnsupported)
 }
 
 // Options for InPlace.

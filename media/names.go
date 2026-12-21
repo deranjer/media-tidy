@@ -26,6 +26,10 @@ func ValidName(s string) bool {
 
 // CodecName is a codec's everyday name, or the container's own when it has none.
 func CodecName(id string) string {
+	// MP4/QuickTime sample entry codes.
+	if name, ok := map[string]string{"mp4a": "AAC", "ac-3": "DD", "ec-3": "DD+", "mlpa": "TrueHD", "alac": "ALAC", "fLaC": "FLAC", "Opus": "Opus", "dtsc": "DTS", "dtsh": "DTS", "dtsl": "DTS", "dtse": "DTS", "lpcm": "PCM", "sowt": "PCM", "twos": "PCM", "tx3g": "Timed text", "wvtt": "WebVTT", "stpp": "TTML"}[id]; ok {
+		return name
+	}
 	for _, c := range []struct{ prefix, name string }{
 		{"A_EAC3", "DD+"}, {"A_AC3", "DD"}, {"A_DTS", "DTS"}, {"A_TRUEHD", "TrueHD"}, {"A_MLP", "MLP"}, {"A_AAC", "AAC"}, {"A_FLAC", "FLAC"},
 		{"A_OPUS", "Opus"}, {"A_VORBIS", "Vorbis"}, {"A_PCM", "PCM"}, {"A_MPEG/L3", "MP3"}, {"A_MPEG/L2", "MP2"}, {"A_ALAC", "ALAC"},

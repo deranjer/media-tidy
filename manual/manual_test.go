@@ -22,6 +22,10 @@ import (
 )
 
 func setup(t *testing.T) (*Manager, string, *atomic.Int32) {
+	return setupFormat(t, ".mkv")
+}
+
+func setupFormat(t *testing.T, ext string) (*Manager, string, *atomic.Int32) {
 	t.Helper()
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not installed")
@@ -29,7 +33,7 @@ func setup(t *testing.T) (*Manager, string, *atomic.Int32) {
 	root := filepath.Join(t.TempDir(), "media")
 	movies := filepath.Join(root, "movies")
 	os.MkdirAll(filepath.Join(movies, "Arrival (2016)"), 0o755)
-	file := filepath.Join(movies, "Arrival (2016)", "Arrival (2016).mkv")
+	file := filepath.Join(movies, "Arrival (2016)", "Arrival (2016)"+ext)
 	if b, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=d=2:s=96x64",
 		"-f", "lavfi", "-i", "sine=d=2", "-f", "lavfi", "-i", "sine=f=900:d=2", "-map", "0", "-map", "1", "-map", "2",
 		"-c:v", "mpeg4", "-c:a", "aac", "-metadata:s:a:0", "language=rus", "-metadata:s:a:1", "language=eng", file).CombinedOutput(); err != nil {
@@ -41,8 +45,8 @@ func setup(t *testing.T) (*Manager, string, *atomic.Int32) {
 		case "GET /api/v1/library-folders":
 			fmt.Fprintf(w, `{"library_folders":[{"id":3,"path":%q}]}`, movies)
 		case "GET /api/v1/titles/9/copies":
-			w.Write([]byte(`{"files":[{"ID":55,"VersionID":2,"RelativePath":"Arrival (2016)/Arrival (2016).mkv","Size":1,"State":"present"}],
-				"versions":[{"id":2,"library_folder_id":3}]}`))
+			fmt.Fprintf(w, `{"files":[{"ID":55,"VersionID":2,"RelativePath":"Arrival (2016)/Arrival (2016)%s","Size":1,"State":"present"}],
+				"versions":[{"id":2,"library_folder_id":3}]}`, ext)
 		case "POST /api/v1/titles/9/rescan":
 			rescans.Add(1)
 			w.WriteHeader(202)
@@ -69,7 +73,13 @@ func waitFor(t *testing.T, m *Manager, fid int64, status string) {
 }
 
 func TestTitlePageAndApply(t *testing.T) {
-	m, file, rescans := setup(t)
+	for _, ext := range []string{".mkv", ".mp4", ".mov"} {
+		t.Run(ext, func(t *testing.T) { titlePageAndApply(t, ext) })
+	}
+}
+
+func titlePageAndApply(t *testing.T, ext string) {
+	m, file, rescans := setupFormat(t, ext)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go m.Run(ctx)
@@ -88,7 +98,11 @@ func TestTitlePageAndApply(t *testing.T) {
 		t.Fatalf("apply answer %d %s", a.Status, a.Body)
 	}
 	waitFor(t, m, 55, stDone)
-	f, err := mkv.Probe(file)
+	b, err := apply.BackendFor(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := b.Probe(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +127,7 @@ func TestTitlePageAndApply(t *testing.T) {
 	if a := m.Serve(ctx, "undo/9/55.html"); a.Status != 200 || strings.Contains(string(a.Body), "Could not") {
 		t.Fatalf("undo: %s", a.Body)
 	}
-	f, _ = mkv.Probe(file)
+	f, _ = b.Probe(file)
 	if f.Tracks[1].Language != "ru" {
 		t.Fatalf("original not restored: %+v", f.Tracks)
 	}

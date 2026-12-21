@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deranjer/media-tidy/apply"
 	"github.com/deranjer/media-tidy/holyarrs"
 	"github.com/deranjer/media-tidy/library"
 	"github.com/deranjer/media-tidy/media"
-	"github.com/deranjer/media-tidy/mkv"
 )
 
 // fake is a small HolyArrs with one blocked movie: Slot 6, download 4.
@@ -44,20 +44,24 @@ type fake struct {
 const fakeCover = "\xff\xd8\xff\xe0cover"
 
 func setup(t *testing.T, audioName string) (*Manager, *fake, string) {
+	return setupFormat(t, audioName, "mkv")
+}
+
+func setupFormat(t *testing.T, audioName, ext string) (*Manager, *fake, string) {
 	t.Helper()
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not installed")
 	}
 	root := t.TempDir()
 	dl := filepath.Join(root, "dl", "movies", "Kid.1921")
-	fk := &fake{movies: filepath.Join(root, "media"), outcome: "placed", ext: "mkv", audio: `["en"]`,
+	fk := &fake{movies: filepath.Join(root, "media"), outcome: "placed", ext: ext, audio: `["en"]`,
 		reason: "Inspected audio does not establish every language required by this Version."}
 	os.MkdirAll(dl, 0o755)
 	os.MkdirAll(fk.movies, 0o755)
-	src := filepath.Join(dl, "kid.mkv")
+	src := filepath.Join(dl, "kid."+ext)
 	if b, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=d=2:s=96x64", "-f", "lavfi", "-i", "sine=d=2",
 		"-f", "lavfi", "-i", "sine=f=900:d=2", "-map", "0", "-map", "1", "-map", "2", "-c:v", "mpeg4", "-c:a", "aac",
-		"-metadata:s:a:0", "language=fre", "-metadata:s:a:1", "language=und", "-metadata:s:a:1", "title="+audioName, src).CombinedOutput(); err != nil {
+		"-metadata:s:a:0", "language=fre", "-metadata:s:a:1", "language=und", "-metadata:s:a:1", "title="+audioName, "-metadata:s:a:1", "handler_name="+audioName, src).CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, b)
 	}
 	os.WriteFile(filepath.Join(dl, "kid.en.srt"), []byte("x"), 0o644)
@@ -71,7 +75,7 @@ func setup(t *testing.T, audioName string) (*Manager, *fake, string) {
 				w.Write([]byte(`{"items":[]}`))
 				return
 			}
-			fmt.Fprintf(w, `{"items":[{"slot_id":6,"title_id":9,"title":"The <Kid>","year":1921,"version":"Main","reason":%q,"has_copy":%v,"kind":"movie","download_id":4,"import_file":"kid.mkv"}]}`, fk.reason, fk.hasCopy)
+			fmt.Fprintf(w, `{"items":[{"slot_id":6,"title_id":9,"title":"The <Kid>","year":1921,"version":"Main","reason":%q,"has_copy":%v,"kind":"movie","download_id":4,"import_file":"kid.%s"}]}`, fk.reason, fk.hasCopy, ext)
 		case "GET /api/v1/downloads/view": // the client's own path, not ours
 			phase := "needs_a_decision"
 			if fk.refused {
@@ -118,7 +122,9 @@ func setup(t *testing.T, audioName string) (*Manager, *fake, string) {
 				return
 			}
 			fk.path, fk.replaced = in.Items[0].Path, in.Items[0].Replace
-			fk.placed, _ = mkv.Probe(fk.path)
+			if b, err := apply.BackendFor(fk.path); err == nil {
+				fk.placed, _ = b.Probe(fk.path)
+			}
 			_, err := os.Stat(filepath.Join(filepath.Dir(fk.path), "kid.en.srt"))
 			fk.sideSeen = err == nil
 			w.Write([]byte(`{"placed":1,"results":[{"outcome":"placed"}]}`))
@@ -155,7 +161,13 @@ func ended(t *testing.T, m *Manager) job {
 func get(m *Manager, p string) string { return string(m.Serve(context.Background(), p).Body) }
 
 func TestFix(t *testing.T) {
-	m, fk, src := setup(t, "English Stereo")
+	for _, ext := range []string{"mkv", "mp4"} {
+		t.Run(ext, func(t *testing.T) { fix(t, ext) })
+	}
+}
+
+func fix(t *testing.T, ext string) {
+	m, fk, src := setupFormat(t, "English Stereo", ext)
 	before, _ := os.ReadFile(src)
 	start(t, m)
 	p := get(m, "blocked/index.html")
@@ -180,6 +192,13 @@ func TestFix(t *testing.T) {
 	}
 	if !strings.HasPrefix(fk.path, filepath.Join(fk.movies, TempDir)) {
 		t.Fatalf("imported from %s", fk.path)
+	}
+	// The import result is persisted before the worker removes its staging copy.
+	for i := 0; i < 100; i++ {
+		if _, err := os.Stat(filepath.Join(fk.movies, TempDir)); os.IsNotExist(err) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	if _, err := os.Stat(filepath.Join(fk.movies, TempDir)); !os.IsNotExist(err) {
 		t.Fatal("the hidden folder was left behind")
@@ -250,11 +269,11 @@ func TestWhyNot(t *testing.T) {
 	m.cfg.Lib = &library.Library{API: lib.API}
 	check("needs this title&#39;s Library folder")
 	m.cfg.Lib = lib
-	os.Rename(src, strings.TrimSuffix(src, "mkv")+"mp4")
-	fk.ext = "mp4"
-	check("not an MKV")
+	os.Rename(src, strings.TrimSuffix(src, "mkv")+"avi")
+	fk.ext = "avi"
+	check("file format is unsupported")
 	fk.ext = "rar" // the unpacked video is found in the folder
-	check("not an MKV")
+	check("file format is unsupported")
 }
 
 func TestLanguageNotThere(t *testing.T) {
@@ -317,7 +336,7 @@ func TestPresentAndUnread(t *testing.T) {
 	if n := present(files, 6); n != 2 {
 		t.Fatal(n)
 	}
-	if s := unread("a/Patch Adams.m4v"); s != "MP4, tracks not read" {
+	if s := unread("a/Patch Adams.m4v"); s != "audio could not be read" {
 		t.Fatal(s)
 	}
 }

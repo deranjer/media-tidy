@@ -14,7 +14,7 @@ var tmpl = template.Must(template.New("").Funcs(page.Funcs).Parse(page.Head + pa
 <td class="info">{{codec $t.Codec}}{{if $t.Channels}} {{channels $t.Channels}}{{end}} <span class="muted">{{flags $t.Track}}</span></td>
 <td class="nm">{{template "name" $t.Box}}</td>
 <td><label><input type="radio" class="def" name="{{.Group}}"{{if .Def}} checked{{end}}> default</label></td>
-{{if .Sub}}<td><label><input type="checkbox" class="forced"{{if $t.Forced}} checked{{end}}> forced</label></td>{{end}}
+{{if .Sub}}<td><label><input type="checkbox" class="forced"{{if $t.Forced}} checked{{end}}{{if $t.ForcedReadOnly}} disabled title="This subtitle format has no editable whole-track forced flag"{{end}}> forced</label></td>{{end}}
 </tr>{{end}}
 
 {{define "art"}}<div class="art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>{{if .}}<img loading="lazy" src="poster/{{.}}.jpg" alt="" onerror="this.remove()">{{end}}</div>{{end}}
